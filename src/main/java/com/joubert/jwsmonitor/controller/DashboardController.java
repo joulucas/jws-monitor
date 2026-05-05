@@ -11,8 +11,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
 
 /**
- * Controller MVC que serve o dashboard Thymeleaf.
- * Popula o Model com as métricas e eventos recentes.
+ * Controller MVC que serve todas as páginas Thymeleaf do sistema.
+ *
+ * Páginas:
+ *   GET /            → dashboard.html
+ *   GET /validar     → validar.html
+ *   GET /gerar       → gerar.html
+ *   GET /certificados → certificados.html
  */
 @Controller
 @RequiredArgsConstructor
@@ -21,37 +26,67 @@ public class DashboardController {
     private final JwsMetricsService metricsService;
     private final ValidationEventRepository eventRepository;
 
-    /**
-     * Página principal do dashboard.
-     * Acessível em: http://localhost:8080/
-     */
+    // ── Dashboard principal ──────────────────────────────────────────────────
+
     @GetMapping("/")
     public String dashboard(Model model) {
-
-        // Métricas do Micrometer
-        model.addAttribute("totalValidations",  (long) metricsService.getTotalCount());
-        model.addAttribute("validCount",         (long) metricsService.getValidCount());
-        model.addAttribute("invalidCount",       (long) metricsService.getInvalidCount());
-        model.addAttribute("errorCount",         (long) metricsService.getErrorCount());
-        model.addAttribute("avgProcessingTime",  String.format("%.2f", metricsService.getAvgTimeMs()));
-
-        // Taxa de sucesso (para a barra de progresso)
-        long total = (long) metricsService.getTotalCount();
-        double successRate = total == 0 ? 0.0
-                : (metricsService.getValidCount() / total) * 100.0;
-        model.addAttribute("successRate", String.format("%.1f", successRate));
-
-        // Últimos 20 eventos para a tabela
+        populateMetrics(model);
         List<ValidationEvent> recentEvents = eventRepository.findTop20ByOrderByValidatedAtDesc();
         model.addAttribute("recentEvents", recentEvents);
 
-        // Dados para o gráfico de algoritmos
         List<Object[]> algoData = eventRepository.countByAlgorithm();
         model.addAttribute("algorithmLabels",
-                algoData.stream().map(r -> "\"" + r[0] + "\"").toList().toString());
+                algoData.stream().map(r -> r[0] != null ? r[0].toString() : "?").toList().toString());
         model.addAttribute("algorithmCounts",
                 algoData.stream().map(r -> r[1].toString()).toList().toString());
 
         return "dashboard";
+    }
+
+    // ── Tela de validação interativa ─────────────────────────────────────────
+
+    @GetMapping("/validar")
+    public String validar(Model model) {
+        populateMetrics(model);
+        return "validar";
+    }
+
+    // ── Tela de geração de tokens ────────────────────────────────────────────
+
+    @GetMapping("/gerar")
+    public String gerar(Model model) {
+        populateMetrics(model);
+        return "gerar";
+    }
+
+    // ── Gerador de certificados ──────────────────────────────────────────────
+
+    @GetMapping("/certificados")
+    public String certificados(Model model) {
+        populateMetrics(model);
+        return "certificados";
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────────────────
+
+    /**
+     * Popula o Model com as métricas comuns a todas as páginas.
+     * Centraliza a lógica para evitar duplicação.
+     */
+    private void populateMetrics(Model model) {
+        long total    = (long) metricsService.getTotalCount();
+        long valid    = (long) metricsService.getValidCount();
+        long invalid  = (long) metricsService.getInvalidCount();
+        long errors   = (long) metricsService.getErrorCount();
+        double avgMs  = metricsService.getAvgTimeMs();
+
+        double successRate = total == 0 ? 0.0 : ((double) valid / total) * 100.0;
+
+        model.addAttribute("totalValidations",  total);
+        model.addAttribute("validCount",         valid);
+        model.addAttribute("invalidCount",       invalid);
+        model.addAttribute("errorCount",         errors);
+        model.addAttribute("avgProcessingTime",  String.format("%.1f", avgMs));
+        model.addAttribute("successRate",        String.format("%.1f", successRate));
     }
 }

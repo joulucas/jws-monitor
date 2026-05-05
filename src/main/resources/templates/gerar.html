@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Gerar Token – JWS Monitor</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <style>
+        :root { --bg:#0f1117; --surface:#1a1d27; --border:#2d3748; --text:#e2e8f0; --muted:#94a3b8; --accent:#3b82f6; }
+        body { background:var(--bg); color:var(--text); font-family:'Segoe UI',sans-serif; }
+        .sidebar { width:220px; min-height:100vh; background:var(--surface); border-right:1px solid var(--border); position:fixed; top:0; left:0; z-index:100; display:flex; flex-direction:column; padding-top:1rem; }
+        .sidebar-brand { padding:1rem 1.25rem 1.5rem; font-weight:700; font-size:1.1rem; color:var(--accent); display:flex; align-items:center; gap:.5rem; }
+        .nav-link { color:var(--muted) !important; padding:.6rem 1.25rem; border-radius:8px; margin:2px 8px; display:flex; align-items:center; gap:.6rem; font-size:.9rem; transition:all .15s; }
+        .nav-link:hover,.nav-link.active { background:rgba(59,130,246,.15); color:var(--accent) !important; }
+        .nav-link i { width:20px; }
+        .main-content { margin-left:220px; padding:2rem; }
+        .card-panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.5rem; }
+        .section-title { color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; margin-bottom:.75rem; }
+        .form-control,.form-select { background:#0f1117 !important; border:1px solid var(--border) !important; color:var(--text) !important; border-radius:8px; }
+        .form-control:focus,.form-select:focus { border-color:var(--accent) !important; box-shadow:0 0 0 3px rgba(59,130,246,.15) !important; }
+        .form-label { color:var(--muted); font-size:.85rem; }
+        .btn-primary { background:var(--accent); border:none; border-radius:8px; font-weight:600; }
+        .btn-outline-secondary { border-color:var(--border); color:var(--muted); border-radius:8px; }
+        .btn-outline-secondary:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
+        textarea { font-family:monospace; font-size:.82rem; }
+        .token-output { background:#0f1117; border:1px solid var(--border); border-radius:8px; padding:1rem; font-family:monospace; font-size:.78rem; word-break:break-all; line-height:1.8; }
+        .token-h { color:#f87171; }
+        .token-p { color:#c084fc; }
+        .token-s { color:#4ade80; }
+        .algo-card { border:2px solid var(--border); border-radius:10px; padding:1rem; cursor:pointer; transition:all .15s; }
+        .algo-card:hover { border-color:var(--accent); background:rgba(59,130,246,.05); }
+        .algo-card.selected { border-color:var(--accent); background:rgba(59,130,246,.1); }
+        .algo-card .algo-name { font-weight:700; font-size:1rem; }
+        .algo-card .algo-desc { font-size:.78rem; color:var(--muted); margin-top:.25rem; }
+        .claim-row { display:flex; gap:.5rem; align-items:center; margin-bottom:.5rem; }
+        .claim-row .form-control { font-size:.82rem; }
+        .badge-ok { background:#14532d; color:#4ade80; padding:3px 10px; border-radius:999px; font-size:.75rem; font-weight:600; }
+    </style>
+</head>
+<body>
+
+<nav class="sidebar">
+    <div class="sidebar-brand"><i class="bi bi-shield-lock-fill"></i> JWS Monitor</div>
+    <ul class="nav flex-column">
+        <li><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+        <li><a class="nav-link" href="/validar"><i class="bi bi-patch-check"></i> Validar JWS</a></li>
+        <li><a class="nav-link active" href="/gerar"><i class="bi bi-key"></i> Gerar Token</a></li>
+        <li><a class="nav-link" href="/certificados"><i class="bi bi-award"></i> Certificados</a></li>
+        <li style="border-top:1px solid var(--border);margin-top:.75rem;padding-top:.5rem">
+            <a class="nav-link" href="/actuator/health" target="_blank"><i class="bi bi-heart-pulse"></i> Health</a>
+        </li>
+        <li><a class="nav-link" href="/actuator/prometheus" target="_blank"><i class="bi bi-graph-up"></i> Prometheus</a></li>
+        <li><a class="nav-link" href="/h2-console" target="_blank"><i class="bi bi-database"></i> H2 Console</a></li>
+    </ul>
+</nav>
+
+<div class="main-content">
+
+    <div class="mb-4">
+        <h4 class="fw-bold mb-0">Gerar Token JWS</h4>
+        <span class="text-muted small">Configure o payload e o algoritmo para gerar um token assinado pelo servidor</span>
+    </div>
+
+    <div class="row g-3">
+
+        <!-- Configuração -->
+        <div class="col-lg-5">
+
+            <!-- Algoritmo -->
+            <div class="card-panel mb-3">
+                <div class="section-title">1. Algoritmo de assinatura</div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <div class="algo-card selected" id="card-RS256" onclick="selecionarAlgo('RS256')">
+                            <div class="algo-name" style="color:#60a5fa">RS256</div>
+                            <div class="algo-desc">RSA + SHA-256<br>Chave 2048 bits</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="algo-card" id="card-ES256" onclick="selecionarAlgo('ES256')">
+                            <div class="algo-name" style="color:#34d399">ES256</div>
+                            <div class="algo-desc">ECDSA + P-256<br>Mais eficiente</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="algo-card" id="card-RS512" onclick="selecionarAlgo('RS512')">
+                            <div class="algo-name" style="color:#f59e0b">RS512</div>
+                            <div class="algo-desc">RSA + SHA-512<br>Hash mais seguro</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="algo-card algo-card-invalido" id="card-INVALID" onclick="selecionarAlgo('INVALID')">
+                            <div class="algo-name" style="color:#f87171">⚠ Adulterado</div>
+                            <div class="algo-desc">Gera token com<br>assinatura corrompida</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Claims -->
+            <div class="card-panel mb-3">
+                <div class="section-title">2. Claims do payload</div>
+
+                <div class="mb-2">
+                    <label class="form-label">Pré-definidos</label>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button class="btn btn-sm btn-outline-secondary" onclick="carregarPreset('usuario')">Usuário comum</button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="carregarPreset('admin')">Admin</button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="carregarPreset('api')">API service</button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="carregarPreset('vazio')">Limpar</button>
+                    </div>
+                </div>
+
+                <div id="claimsContainer" class="mt-3">
+                    <!-- claims dinâmicos inseridos via JS -->
+                </div>
+
+                <button class="btn btn-sm btn-outline-secondary mt-2" onclick="adicionarClaim()">
+                    <i class="bi bi-plus-circle me-1"></i>Adicionar claim
+                </button>
+            </div>
+
+            <!-- Payload JSON preview -->
+            <div class="card-panel mb-3">
+                <div class="section-title">3. Preview do payload JSON</div>
+                <pre id="payloadPreview" class="token-output" style="max-height:150px;overflow-y:auto">{}</pre>
+            </div>
+
+            <button class="btn btn-primary w-100 py-2" onclick="gerarToken()" id="btnGerar">
+                <i class="bi bi-key-fill me-2"></i>Gerar Token JWS
+            </button>
+        </div>
+
+        <!-- Resultado -->
+        <div class="col-lg-7">
+
+            <div class="card-panel mb-3" id="resultPanel" style="display:none">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="section-title mb-0">Token gerado</div>
+                    <div class="d-flex gap-2">
+                        <span class="badge-ok" id="algoTag">RS256</span>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="copiarToken()">
+                            <i class="bi bi-clipboard me-1"></i>Copiar
+                        </button>
+                        <button class="btn btn-sm" style="background:rgba(59,130,246,.15);color:#60a5fa;border:1px solid rgba(59,130,246,.3);border-radius:8px" onclick="validarGerado()">
+                            <i class="bi bi-patch-check me-1"></i>Validar agora
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Token colorido -->
+                <div class="token-output mb-3" id="tokenColorido"></div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <div class="rounded p-2 text-center" style="background:#0f1117">
+                            <div class="fw-bold text-info small" id="tokenTotalLen">0</div>
+                            <div class="text-muted" style="font-size:.7rem">Total chars</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="rounded p-2 text-center" style="background:#0f1117">
+                            <div class="fw-bold text-warning small" id="tokenHeaderLen">0</div>
+                            <div class="text-muted" style="font-size:.7rem">Header chars</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="rounded p-2 text-center" style="background:#0f1117">
+                            <div class="fw-bold" style="color:#c084fc;font-size:.9rem" id="tokenPayloadLen">0</div>
+                            <div class="text-muted" style="font-size:.7rem">Payload chars</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Seções decodificadas -->
+                <div class="mb-2">
+                    <div style="font-size:.7rem;font-weight:700;color:#f87171;margin-bottom:.3rem">HEADER</div>
+                    <pre class="token-output" style="border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.04);max-height:100px;overflow:auto" id="decodedHeader"></pre>
+                </div>
+                <div class="mb-2">
+                    <div style="font-size:.7rem;font-weight:700;color:#c084fc;margin-bottom:.3rem">PAYLOAD</div>
+                    <pre class="token-output" style="border-color:rgba(168,85,247,.3);background:rgba(168,85,247,.04);max-height:100px;overflow:auto" id="decodedPayload"></pre>
+                </div>
+            </div>
+
+            <!-- Instruções de uso -->
+            <div class="card-panel">
+                <div class="section-title">Como usar o token gerado</div>
+                <div class="mb-3">
+                    <div class="fw-bold small mb-1" style="color:#94a3b8">Via HTTP Header</div>
+                    <pre class="token-output">Authorization: Bearer &lt;token&gt;</pre>
+                </div>
+                <div class="mb-3">
+                    <div class="fw-bold small mb-1" style="color:#94a3b8">Via cURL</div>
+                    <pre class="token-output">curl -X POST http://localhost:8080/api/validate \
+  -H "Content-Type: application/json" \
+  -d '{"jwsToken":"&lt;token&gt;"}'</pre>
+                </div>
+                <div>
+                    <div class="fw-bold small mb-1" style="color:#94a3b8">Validar direto nesta aplicação</div>
+                    <div class="text-muted small">Clique em <strong style="color:#60a5fa">Validar agora</strong> após gerar o token, ou vá para a tela <a href="/validar" style="color:#60a5fa">Validar JWS</a>.</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+let algoritmoSelecionado = 'RS256';
+let tokenGerado = '';
+
+const presets = {
+    usuario: [
+        { key: 'sub', value: 'user-123' },
+        { key: 'name', value: 'João Silva' },
+        { key: 'email', value: 'joao@exemplo.com' },
+        { key: 'role', value: 'USER' },
+        { key: 'iss', value: 'api-simulada' },
+        { key: 'iat', value: Math.floor(Date.now()/1000).toString() },
+    ],
+    admin: [
+        { key: 'sub', value: 'admin-001' },
+        { key: 'name', value: 'Administrador' },
+        { key: 'role', value: 'ADMIN' },
+        { key: 'permissions', value: 'read,write,delete' },
+        { key: 'iss', value: 'api-simulada' },
+        { key: 'iat', value: Math.floor(Date.now()/1000).toString() },
+    ],
+    api: [
+        { key: 'sub', value: 'service-account' },
+        { key: 'client_id', value: 'ms-pagamentos' },
+        { key: 'scope', value: 'payments:read payments:write' },
+        { key: 'iss', value: 'auth-service' },
+        { key: 'iat', value: Math.floor(Date.now()/1000).toString() },
+    ],
+    vazio: []
+};
+
+function selecionarAlgo(algo) {
+    algoritmoSelecionado = algo;
+    document.querySelectorAll('.algo-card').forEach(c => c.classList.remove('selected'));
+    document.getElementById('card-' + algo).classList.add('selected');
+}
+
+function adicionarClaim(key = '', value = '') {
+    const container = document.getElementById('claimsContainer');
+    const div = document.createElement('div');
+    div.className = 'claim-row';
+    div.innerHTML = `
+        <input type="text" class="form-control claim-key" placeholder="chave" value="${key}" oninput="atualizarPreview()" style="max-width:140px">
+        <input type="text" class="form-control claim-value" placeholder="valor" value="${value}" oninput="atualizarPreview()">
+        <button class="btn btn-sm btn-outline-secondary" style="flex-shrink:0" onclick="this.parentElement.remove(); atualizarPreview()"><i class="bi bi-x"></i></button>
+    `;
+    container.appendChild(div);
+    atualizarPreview();
+}
+
+function carregarPreset(nome) {
+    document.getElementById('claimsContainer').innerHTML = '';
+    (presets[nome] || []).forEach(c => adicionarClaim(c.key, c.value));
+    if ((presets[nome] || []).length === 0) atualizarPreview();
+}
+
+function atualizarPreview() {
+    const payload = obterPayload();
+    document.getElementById('payloadPreview').textContent = JSON.stringify(payload, null, 2);
+}
+
+function obterPayload() {
+    const keys   = [...document.querySelectorAll('.claim-key')].map(i => i.value.trim());
+    const values = [...document.querySelectorAll('.claim-value')].map(i => i.value.trim());
+    const payload = {};
+    keys.forEach((k, i) => { if (k) { const v = values[i]; payload[k] = isNaN(v) || v === '' ? v : Number(v); } });
+    return payload;
+}
+
+async function gerarToken() {
+    const btn = document.getElementById('btnGerar');
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Gerando...';
+    btn.disabled = true;
+
+    const payload = obterPayload();
+    const endpoints = { RS256: '/api/test/generate', ES256: '/api/test/generate/ec', RS512: '/api/test/generate', INVALID: '/api/test/generate/invalid' };
+    const url = endpoints[algoritmoSelecionado];
+
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: Object.keys(payload).length > 0 ? JSON.stringify(payload) : '{}'
+        });
+        const data = await res.json();
+        tokenGerado = data.token;
+        exibirToken(data.token, data.algorithm || algoritmoSelecionado);
+    } catch(e) {
+        alert('Erro: ' + e.message);
+    } finally {
+        btn.innerHTML = '<i class="bi bi-key-fill me-2"></i>Gerar Token JWS';
+        btn.disabled = false;
+    }
+}
+
+function exibirToken(token, algo) {
+    document.getElementById('resultPanel').style.display = 'block';
+    document.getElementById('algoTag').textContent = algo;
+
+    const parts = token.split('.');
+    const div = document.getElementById('tokenColorido');
+    div.innerHTML = `<span class="token-h">${parts[0]}</span>.<span class="token-p">${parts[1]}</span>.<span class="token-s">${parts[2] || ''}</span>`;
+
+    document.getElementById('tokenTotalLen').textContent = token.length;
+    document.getElementById('tokenHeaderLen').textContent = (parts[0] || '').length;
+    document.getElementById('tokenPayloadLen').textContent = (parts[1] || '').length;
+
+    try {
+        const h = JSON.parse(atob(parts[0].replace(/-/g,'+').replace(/_/g,'/')));
+        document.getElementById('decodedHeader').textContent = JSON.stringify(h, null, 2);
+    } catch(e) { document.getElementById('decodedHeader').textContent = parts[0]; }
+
+    try {
+        const p = JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/')));
+        document.getElementById('decodedPayload').textContent = JSON.stringify(p, null, 2);
+    } catch(e) { document.getElementById('decodedPayload').textContent = parts[1]; }
+
+    document.getElementById('resultPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function copiarToken() {
+    if (!tokenGerado) return;
+    navigator.clipboard.writeText(tokenGerado).then(() => {
+        const btn = event.target.closest('button');
+        btn.innerHTML = '<i class="bi bi-check me-1"></i>Copiado!';
+        setTimeout(() => btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar', 2000);
+    });
+}
+
+function validarGerado() {
+    if (!tokenGerado) return;
+    sessionStorage.setItem('jwsTokenParaValidar', tokenGerado);
+    window.location.href = '/validar?token=auto';
+}
+
+// Init: carrega preset usuario
+carregarPreset('usuario');
+</script>
+
+<script>
+// Auto-preencher token se vier da página de geração
+const params = new URLSearchParams(window.location.search);
+if (params.get('token') === 'auto') {
+    const t = sessionStorage.getItem('jwsTokenParaValidar');
+    if (t) { document.getElementById('jwsToken') && (document.getElementById('jwsToken').value = t); }
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

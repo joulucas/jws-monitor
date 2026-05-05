@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Certificados – JWS Monitor</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+    <style>
+        :root { --bg:#0f1117; --surface:#1a1d27; --border:#2d3748; --text:#e2e8f0; --muted:#94a3b8; --accent:#3b82f6; }
+        body { background:var(--bg); color:var(--text); font-family:'Segoe UI',sans-serif; }
+        .sidebar { width:220px; min-height:100vh; background:var(--surface); border-right:1px solid var(--border); position:fixed; top:0; left:0; z-index:100; display:flex; flex-direction:column; padding-top:1rem; }
+        .sidebar-brand { padding:1rem 1.25rem 1.5rem; font-weight:700; font-size:1.1rem; color:var(--accent); display:flex; align-items:center; gap:.5rem; }
+        .nav-link { color:var(--muted) !important; padding:.6rem 1.25rem; border-radius:8px; margin:2px 8px; display:flex; align-items:center; gap:.6rem; font-size:.9rem; transition:all .15s; }
+        .nav-link:hover,.nav-link.active { background:rgba(59,130,246,.15); color:var(--accent) !important; }
+        .nav-link i { width:20px; }
+        .main-content { margin-left:220px; padding:2rem; }
+        .card-panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.5rem; }
+        .section-title { color:var(--muted); font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; margin-bottom:.75rem; }
+        .form-control,.form-select { background:#0f1117 !important; border:1px solid var(--border) !important; color:var(--text) !important; border-radius:8px; }
+        .form-control:focus,.form-select:focus { border-color:var(--accent) !important; box-shadow:0 0 0 3px rgba(59,130,246,.15) !important; }
+        .form-label { color:var(--muted); font-size:.85rem; }
+        .btn-primary { background:var(--accent); border:none; border-radius:8px; font-weight:600; }
+        .btn-outline-secondary { border-color:var(--border); color:var(--muted); border-radius:8px; }
+        .btn-outline-secondary:hover { border-color:var(--accent); color:var(--accent); background:transparent; }
+
+        /* ── CERTIFICADO ── */
+        #certWrapper {
+            display:none;
+            background: linear-gradient(135deg, #0d1b2a 0%, #1a2744 50%, #0d1b2a 100%);
+            border: 3px solid #2563eb;
+            border-radius: 16px;
+            padding: 0;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 0 60px rgba(59,130,246,.2);
+        }
+        .cert-border-top {
+            height: 8px;
+            background: linear-gradient(90deg, #1d4ed8, #7c3aed, #0891b2, #1d4ed8);
+            background-size: 200% 100%;
+            animation: shimmer 3s linear infinite;
+        }
+        @keyframes shimmer { 0%{background-position:0%} 100%{background-position:200%} }
+        .cert-inner { padding: 2.5rem 3rem; text-align: center; position: relative; }
+        .cert-watermark {
+            position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+            font-size: 12rem; font-weight: 900; color: rgba(59,130,246,.04); pointer-events: none; user-select: none;
+        }
+        .cert-logo { font-size: 3rem; margin-bottom: .5rem; }
+        .cert-issuer { font-size: .78rem; color: #60a5fa; letter-spacing: .15em; text-transform: uppercase; margin-bottom: 1.5rem; }
+        .cert-title { font-size: 1.5rem; font-weight: 300; color: #93c5fd; letter-spacing: .05em; margin-bottom: .25rem; }
+        .cert-title-main { font-size: 2rem; font-weight: 800; color: #fff; margin-bottom: 1.5rem; line-height: 1.2; }
+        .cert-divider { width: 120px; height: 2px; background: linear-gradient(90deg, transparent, #3b82f6, transparent); margin: 1.2rem auto; }
+        .cert-awarded { font-size: .8rem; color: #94a3b8; letter-spacing: .1em; text-transform: uppercase; }
+        .cert-recipient { font-size: 2.2rem; font-weight: 700; color: #e0f2fe; font-style: italic; margin: .5rem 0 .75rem; }
+        .cert-description { font-size: .9rem; color: #94a3b8; max-width: 500px; margin: 0 auto 1.5rem; line-height: 1.6; }
+        .cert-badges { display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+        .cert-badge { background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3); border-radius: 999px; padding: .3rem 1rem; font-size: .78rem; color: #93c5fd; font-weight: 600; }
+        .cert-badge.green { background: rgba(74,222,128,.1); border-color: rgba(74,222,128,.3); color: #86efac; }
+        .cert-badge.purple { background: rgba(168,85,247,.1); border-color: rgba(168,85,247,.3); color: #d8b4fe; }
+        .cert-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,.08); }
+        .cert-footer-col { text-align: center; }
+        .cert-footer-label { font-size: .65rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; margin-top: .3rem; }
+        .cert-footer-value { font-size: .78rem; color: #e2e8f0; font-weight: 600; }
+        .cert-id-box { background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.2); border-radius: 6px; padding: .4rem .8rem; }
+        .cert-id-label { font-size: .6rem; color: #60a5fa; text-transform: uppercase; letter-spacing: .1em; }
+        .cert-id-value { font-size: .72rem; color: #93c5fd; font-family: monospace; }
+
+        /* ── MÉTRICAS DO CERT ── */
+        .cert-metrics { display: flex; justify-content: center; gap: 2rem; margin: 1.2rem 0; }
+        .cert-metric { text-align: center; }
+        .cert-metric-value { font-size: 1.4rem; font-weight: 700; color: #4ade80; }
+        .cert-metric-label { font-size: .65rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; }
+
+        /* ── GALERIA ── */
+        .cert-gallery-item { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; transition: transform .2s; cursor: pointer; }
+        .cert-gallery-item:hover { transform: translateY(-3px); border-color: var(--accent); }
+        .cert-gallery-thumb { height: 120px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; }
+        .cert-gallery-info { padding: .75rem; }
+        .cert-gallery-name { font-size: .85rem; font-weight: 600; }
+        .cert-gallery-meta { font-size: .75rem; color: var(--muted); }
+    </style>
+</head>
+<body>
+
+<nav class="sidebar">
+    <div class="sidebar-brand"><i class="bi bi-shield-lock-fill"></i> JWS Monitor</div>
+    <ul class="nav flex-column">
+        <li><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+        <li><a class="nav-link" href="/validar"><i class="bi bi-patch-check"></i> Validar JWS</a></li>
+        <li><a class="nav-link" href="/gerar"><i class="bi bi-key"></i> Gerar Token</a></li>
+        <li><a class="nav-link active" href="/certificados"><i class="bi bi-award"></i> Certificados</a></li>
+        <li style="border-top:1px solid var(--border);margin-top:.75rem;padding-top:.5rem">
+            <a class="nav-link" href="/actuator/health" target="_blank"><i class="bi bi-heart-pulse"></i> Health</a>
+        </li>
+        <li><a class="nav-link" href="/actuator/prometheus" target="_blank"><i class="bi bi-graph-up"></i> Prometheus</a></li>
+        <li><a class="nav-link" href="/h2-console" target="_blank"><i class="bi bi-database"></i> H2 Console</a></li>
+    </ul>
+</nav>
+
+<div class="main-content">
+
+    <div class="mb-4">
+        <h4 class="fw-bold mb-0">Gerador de Certificados</h4>
+        <span class="text-muted small">Gere certificados de validação JWS com dados reais do sistema</span>
+    </div>
+
+    <div class="row g-3">
+
+        <!-- Formulário -->
+        <div class="col-lg-4">
+
+            <!-- Tipo do certificado -->
+            <div class="card-panel mb-3">
+                <div class="section-title">Tipo de certificado</div>
+                <div class="d-flex flex-column gap-2">
+                    <div class="form-check" style="padding:.6rem .75rem;border:1px solid var(--border);border-radius:8px;cursor:pointer" onclick="selecionarTipo('validacao')">
+                        <input class="form-check-input" type="radio" name="tipoCert" id="tipoValidacao" value="validacao" checked>
+                        <label class="form-check-label" for="tipoValidacao" style="cursor:pointer">
+                            <span class="fw-bold" style="color:#4ade80">✅ Certificado de Validação</span><br>
+                            <small class="text-muted">Confirma que o token JWS foi validado com sucesso</small>
+                        </label>
+                    </div>
+                    <div class="form-check" style="padding:.6rem .75rem;border:1px solid var(--border);border-radius:8px;cursor:pointer" onclick="selecionarTipo('chave')">
+                        <input class="form-check-input" type="radio" name="tipoCert" id="tipoChave" value="chave">
+                        <label class="form-check-label" for="tipoChave" style="cursor:pointer">
+                            <span class="fw-bold" style="color:#60a5fa">🔑 Certificado de Chave Pública</span><br>
+                            <small class="text-muted">Documenta a chave pública utilizada no sistema</small>
+                        </label>
+                    </div>
+                    <div class="form-check" style="padding:.6rem .75rem;border:1px solid var(--border);border-radius:8px;cursor:pointer" onclick="selecionarTipo('auditoria')">
+                        <input class="form-check-input" type="radio" name="tipoCert" id="tipoAuditoria" value="auditoria">
+                        <label class="form-check-label" for="tipoAuditoria" style="cursor:pointer">
+                            <span class="fw-bold" style="color:#c084fc">📊 Relatório de Auditoria</span><br>
+                            <small class="text-muted">Resumo das validações realizadas no sistema</small>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dados do certificado -->
+            <div class="card-panel mb-3">
+                <div class="section-title">Dados do certificado</div>
+                <div class="mb-3">
+                    <label class="form-label">Nome do titular</label>
+                    <input type="text" class="form-control" id="nomeInput" placeholder="Ex: Joubert Almeida" oninput="atualizarPreviewCert()">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Organização</label>
+                    <input type="text" class="form-control" id="orgInput" placeholder="Ex: Universidade Federal de Uberlândia" oninput="atualizarPreviewCert()">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Finalidade / descrição</label>
+                    <input type="text" class="form-control" id="finalidadeInput" placeholder="Ex: TCC – Monitoramento JWS" oninput="atualizarPreviewCert()">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Algoritmo</label>
+                    <select class="form-select" id="algoSelect" onchange="atualizarPreviewCert()">
+                        <option value="RS256">RS256 (RSA + SHA-256)</option>
+                        <option value="ES256">ES256 (ECDSA + P-256)</option>
+                        <option value="RS512">RS512 (RSA + SHA-512)</option>
+                        <option value="RS256,ES256">RS256 + ES256 (múltiplos)</option>
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label">Validade</label>
+                    <select class="form-select" id="validadeSelect" onchange="atualizarPreviewCert()">
+                        <option value="30">30 dias</option>
+                        <option value="90" selected>90 dias</option>
+                        <option value="180">6 meses</option>
+                        <option value="365">1 ano</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Métricas do sistema (carregadas automaticamente) -->
+            <div class="card-panel mb-3">
+                <div class="section-title">Métricas incluídas automaticamente</div>
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted small">Total de validações</span>
+                        <span class="fw-bold text-info small" id="metricTotal" th:text="${totalValidations}">0</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted small">Validações bem-sucedidas</span>
+                        <span class="fw-bold small" style="color:#4ade80" id="metricValid" th:text="${validCount}">0</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted small">Taxa de sucesso</span>
+                        <span class="fw-bold small" style="color:#4ade80" id="metricRate" th:text="${successRate + '%'}">0%</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted small">Tempo médio</span>
+                        <span class="fw-bold text-warning small" id="metricTime" th:text="${avgProcessingTime + ' ms'}">0 ms</span>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary w-100 py-2" onclick="gerarCertificado()">
+                <i class="bi bi-award me-2"></i>Gerar Certificado
+            </button>
+
+        </div>
+
+        <!-- Preview e ações -->
+        <div class="col-lg-8">
+
+            <!-- Placeholder antes de gerar -->
+            <div class="card-panel text-center py-5" id="placeholderPanel">
+                <div style="font-size:5rem;margin-bottom:1rem">📜</div>
+                <div class="fw-bold fs-5 mb-2">Preencha o formulário ao lado</div>
+                <div class="text-muted">O certificado será gerado automaticamente com<br>os dados do sistema e suas informações</div>
+            </div>
+
+            <!-- Certificado gerado -->
+            <div id="certWrapper">
+                <div class="cert-border-top"></div>
+                <div class="cert-inner">
+                    <div class="cert-watermark">🔐</div>
+
+                    <div class="cert-logo">🔐</div>
+                    <div class="cert-issuer">JWS Monitor System · <span id="certDate"></span></div>
+
+                    <div class="cert-title" id="certTitleSmall">Certificado de</div>
+                    <div class="cert-title-main" id="certTitleMain">Validação de Assinatura Digital JWS</div>
+
+                    <div class="cert-divider"></div>
+
+                    <div class="cert-awarded">Este certificado é concedido a</div>
+                    <div class="cert-recipient" id="certRecipient">Nome do Titular</div>
+
+                    <div class="cert-description" id="certDescription">
+                        Pela implementação e validação bem-sucedida de assinaturas digitais baseadas no padrão JSON Web Signature (JWS).
+                    </div>
+
+                    <div class="cert-badges" id="certBadges">
+                        <span class="cert-badge green">✅ Assinaturas Verificadas</span>
+                        <span class="cert-badge">🔑 RS256</span>
+                        <span class="cert-badge purple">📊 Métricas Monitoradas</span>
+                    </div>
+
+                    <div class="cert-metrics" id="certMetrics">
+                        <div class="cert-metric">
+                            <div class="cert-metric-value" id="cmTotal">0</div>
+                            <div class="cert-metric-label">Validações</div>
+                        </div>
+                        <div class="cert-metric">
+                            <div class="cert-metric-value" id="cmValid">0</div>
+                            <div class="cert-metric-label">Válidas</div>
+                        </div>
+                        <div class="cert-metric">
+                            <div class="cert-metric-value" id="cmRate" style="color:#60a5fa">0%</div>
+                            <div class="cert-metric-label">Taxa Sucesso</div>
+                        </div>
+                        <div class="cert-metric">
+                            <div class="cert-metric-value" style="color:#fbbf24" id="cmTime">0ms</div>
+                            <div class="cert-metric-label">Tempo Médio</div>
+                        </div>
+                    </div>
+
+                    <div class="cert-footer">
+                        <div class="cert-footer-col">
+                            <div style="font-size:1.2rem;margin-bottom:.2rem">🏛️</div>
+                            <div class="cert-footer-value" id="certOrg">Organização</div>
+                            <div class="cert-footer-label">Organização emissora</div>
+                        </div>
+                        <div class="cert-id-box">
+                            <div class="cert-id-label">Cert ID</div>
+                            <div class="cert-id-value" id="certId">JWS-00000000</div>
+                            <div class="cert-footer-label" style="font-size:.6rem;margin-top:.2rem">Emitido em <span id="certEmitido">-</span> · Válido por <span id="certValidade">90</span> dias</div>
+                        </div>
+                        <div class="cert-footer-col">
+                            <div style="font-size:1.2rem;margin-bottom:.2rem">⚙️</div>
+                            <div class="cert-footer-value" id="certAlgo">RS256</div>
+                            <div class="cert-footer-label">Algoritmo</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="cert-border-top" style="transform:rotate(180deg)"></div>
+            </div>
+
+            <!-- Ações após gerar -->
+            <div id="certActions" class="mt-3" style="display:none">
+                <div class="card-panel">
+                    <div class="section-title mb-3">Ações</div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button class="btn btn-primary" onclick="imprimirCertificado()">
+                            <i class="bi bi-printer me-1"></i>Imprimir / Salvar PDF
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="copiarCertId()">
+                            <i class="bi bi-clipboard me-1"></i>Copiar ID do certificado
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="novoCertificado()">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Novo certificado
+                        </button>
+                    </div>
+                    <div class="mt-3 p-2 rounded small text-muted" style="background:#0f1117">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Use <strong>Ctrl+P</strong> ou o botão Imprimir para salvar como PDF. Selecione "Salvar como PDF" na impressora.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Galeria de tipos -->
+            <div class="card-panel mt-3">
+                <div class="section-title mb-3">Tipos disponíveis</div>
+                <div class="row g-2">
+                    <div class="col-4">
+                        <div class="cert-gallery-item" onclick="selecionarTipoGallery('validacao')">
+                            <div class="cert-gallery-thumb" style="background:linear-gradient(135deg,#052e16,#0f1117)">✅</div>
+                            <div class="cert-gallery-info">
+                                <div class="cert-gallery-name">Validação</div>
+                                <div class="cert-gallery-meta">Token verificado</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="cert-gallery-item" onclick="selecionarTipoGallery('chave')">
+                            <div class="cert-gallery-thumb" style="background:linear-gradient(135deg,#0c1a2e,#0f1117)">🔑</div>
+                            <div class="cert-gallery-info">
+                                <div class="cert-gallery-name">Chave Pública</div>
+                                <div class="cert-gallery-meta">Documento RSA/EC</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="cert-gallery-item" onclick="selecionarTipoGallery('auditoria')">
+                            <div class="cert-gallery-thumb" style="background:linear-gradient(135deg,#1a0533,#0f1117)">📊</div>
+                            <div class="cert-gallery-info">
+                                <div class="cert-gallery-name">Auditoria</div>
+                                <div class="cert-gallery-meta">Relatório completo</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+const sysTotal   = /*[[${totalValidations}]]*/ 0;
+const sysValid   = /*[[${validCount}]]*/ 0;
+const sysRate    = /*[[${successRate}]]*/ '0';
+const sysTime    = /*[[${avgProcessingTime}]]*/ '0';
+
+let tipoAtual = 'validacao';
+let certIdAtual = '';
+
+const tiposConfig = {
+    validacao: {
+        small: 'Certificado de',
+        main: 'Validação de Assinatura Digital JWS',
+        desc: 'Pela implementação e validação bem-sucedida de assinaturas digitais baseadas no padrão JSON Web Signature (JWS) utilizando criptografia assimétrica.',
+        badges: ['<span class="cert-badge green">✅ Assinaturas Verificadas</span>', '<span class="cert-badge">🔑 Criptografia Assimétrica</span>', '<span class="cert-badge purple">📊 Métricas Monitoradas</span>']
+    },
+    chave: {
+        small: 'Certificado de',
+        main: 'Chave Pública Criptográfica',
+        desc: 'Documenta a chave pública utilizada para verificação de assinaturas JWS no sistema de monitoramento, em conformidade com a RFC 7517 (JSON Web Key).',
+        badges: ['<span class="cert-badge">🔑 Chave RSA-2048</span>', '<span class="cert-badge purple">🔐 EC P-256</span>', '<span class="cert-badge green">✅ JWK Compliant</span>']
+    },
+    auditoria: {
+        small: 'Relatório de',
+        main: 'Auditoria de Segurança JWS',
+        desc: 'Comprova a realização de auditoria completa sobre a integridade, autenticidade e rastreabilidade das assinaturas digitais JWS processadas pelo sistema.',
+        badges: ['<span class="cert-badge purple">📊 Auditoria Completa</span>', '<span class="cert-badge green">✅ Conformidade RFC 7515</span>', '<span class="cert-badge">🛡️ Segurança Verificada</span>']
+    }
+};
+
+function selecionarTipo(tipo) {
+    tipoAtual = tipo;
+    document.getElementById('tipo' + tipo.charAt(0).toUpperCase() + tipo.slice(1)).checked = true;
+}
+
+function selecionarTipoGallery(tipo) {
+    selecionarTipo(tipo);
+    document.getElementById(tipo === 'validacao' ? 'tipoValidacao' : tipo === 'chave' ? 'tipoChave' : 'tipoAuditoria').checked = true;
+}
+
+function gerarId() {
+    return 'JWS-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2,5).toUpperCase();
+}
+
+function gerarCertificado() {
+    const nome      = document.getElementById('nomeInput').value.trim()      || 'Nome não informado';
+    const org       = document.getElementById('orgInput').value.trim()        || 'Organização não informada';
+    const finalidade= document.getElementById('finalidadeInput').value.trim() || 'JWS Monitor – Monitoramento de Assinaturas Digitais';
+    const algo      = document.getElementById('algoSelect').value;
+    const validade  = document.getElementById('validadeSelect').value;
+    const tipo      = document.querySelector('input[name="tipoCert"]:checked').value;
+
+    const cfg = tiposConfig[tipo];
+    const agora = new Date();
+    certIdAtual = gerarId();
+
+    // Preencher certificado
+    document.getElementById('certTitleSmall').textContent  = cfg.small;
+    document.getElementById('certTitleMain').textContent   = cfg.main;
+    document.getElementById('certRecipient').textContent   = nome;
+    document.getElementById('certDescription').textContent = finalidade ? finalidade + '. ' + cfg.desc : cfg.desc;
+    document.getElementById('certBadges').innerHTML        = cfg.badges.join('') + `<span class="cert-badge">${algo}</span>`;
+    document.getElementById('certOrg').textContent         = org;
+    document.getElementById('certAlgo').textContent        = algo;
+    document.getElementById('certId').textContent          = certIdAtual;
+    document.getElementById('certValidade').textContent    = validade;
+    document.getElementById('certDate').textContent        = agora.toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' });
+    document.getElementById('certEmitido').textContent     = agora.toLocaleDateString('pt-BR');
+
+    // Métricas
+    document.getElementById('cmTotal').textContent  = sysTotal;
+    document.getElementById('cmValid').textContent  = sysValid;
+    document.getElementById('cmRate').textContent   = sysRate + '%';
+    document.getElementById('cmTime').textContent   = sysTime + 'ms';
+
+    // Exibir
+    document.getElementById('placeholderPanel').style.display = 'none';
+    document.getElementById('certWrapper').style.display = 'block';
+    document.getElementById('certActions').style.display = 'block';
+    document.getElementById('certWrapper').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function atualizarPreviewCert() {
+    // Atualiza preview ao vivo se o certificado já foi gerado
+    if (document.getElementById('certWrapper').style.display !== 'none') {
+        gerarCertificado();
+    }
+}
+
+function imprimirCertificado() {
+    const certEl = document.getElementById('certWrapper');
+    const printWin = window.open('', '_blank', 'width=900,height=700');
+    printWin.document.write(`
+        <!DOCTYPE html><html><head>
+        <meta charset="UTF-8">
+        <title>Certificado JWS - ${document.getElementById('certRecipient').textContent}</title>
+        <style>
+            * { margin:0; padding:0; box-sizing:border-box; }
+            body { background:#0d1b2a; display:flex; align-items:center; justify-content:center; min-height:100vh; font-family:'Segoe UI',sans-serif; }
+            @media print {
+                body { margin:0; }
+                @page { size: A4 landscape; margin: 1cm; }
+            }
+        </style>
+        </head><body>
+        ${certEl.outerHTML}
+        <script>window.onload = function(){ window.print(); }<\/script>
+        </body></html>
+    `);
+    printWin.document.close();
+}
+
+function copiarCertId() {
+    navigator.clipboard.writeText(certIdAtual).then(() => {
+        const btn = event.target.closest('button');
+        btn.innerHTML = '<i class="bi bi-check me-1"></i>Copiado!';
+        setTimeout(() => btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar ID do certificado', 2000);
+    });
+}
+
+function novoCertificado() {
+    document.getElementById('certWrapper').style.display = 'none';
+    document.getElementById('certActions').style.display = 'none';
+    document.getElementById('placeholderPanel').style.display = 'block';
+    document.getElementById('nomeInput').value = '';
+    document.getElementById('orgInput').value = '';
+    document.getElementById('finalidadeInput').value = '';
+    document.getElementById('nomeInput').focus();
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
