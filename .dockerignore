@@ -1,0 +1,8 @@
+cat > .dockerignore << 'EOF'
+target/
+.git/
+.gitignore
+*.md
+.vscode/
+.idea/
+EOF
